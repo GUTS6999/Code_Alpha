@@ -1,0 +1,461 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hangman — no cap 💀</title>
+  <meta name="description" content="Hangman game. Guess the word, slay the challenge, dont get cooked." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131f;
+      --surface2: #1c1c2e;
+      --border: rgba(139, 92, 246, 0.25);
+      --accent: #8b5cf6;
+      --accent2: #ec4899;
+      --accent3: #06b6d4;
+      --neon: #a78bfa;
+      --text: #f1f0ff;
+      --muted: #6b6b8a;
+      --success: #34d399;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --radius: 16px;
+      --glow: 0 0 20px rgba(139,92,246,0.45), 0 0 60px rgba(139,92,246,0.15);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(139,92,246,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(236,72,153,0.10) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 50% 50%, rgba(6,182,212,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+      animation: bgPulse 8s ease-in-out infinite alternate;
+    }
+    @keyframes bgPulse { 0% { opacity: 1; } 100% { opacity: 0.6; } }
+    .particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0;
+      animation: float linear infinite;
+    }
+    @keyframes float {
+      0% { transform: translateY(100vh) scale(0); opacity: 0; }
+      10% { opacity: 0.6; }
+      90% { opacity: 0.4; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+    .wrapper { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+    header { text-align: center; margin-bottom: 36px; }
+    .logo-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(236,72,153,0.15));
+      border: 1px solid var(--border); border-radius: 100px; padding: 6px 18px;
+      font-size: 13px; color: var(--neon); letter-spacing: 0.08em; margin-bottom: 16px;
+      backdrop-filter: blur(12px);
+    }
+    h1 {
+      font-size: clamp(36px, 6vw, 72px); font-weight: 800;
+      background: linear-gradient(135deg, #a78bfa 0%, #ec4899 50%, #06b6d4 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; line-height: 1.1; letter-spacing: -0.02em;
+    }
+    .subtitle { color: var(--muted); font-size: 15px; margin-top: 8px; }
+    .game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 720px) { .game-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px;
+      backdrop-filter: blur(20px); transition: border-color 0.3s;
+    }
+    .card:hover { border-color: rgba(139,92,246,0.5); }
+    .hangman-card { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .hangman-scene { position: relative; width: 200px; height: 220px; }
+    .hangman-svg { width: 100%; height: 100%; filter: drop-shadow(0 0 8px rgba(139,92,246,0.5)); }
+    .svg-part { opacity: 0; transition: opacity 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .svg-part.show { opacity: 1; }
+    .lives-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .life-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--success); box-shadow: 0 0 10px var(--success);
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .life-dot.lost { background: var(--danger); box-shadow: 0 0 10px var(--danger); transform: scale(0.7); }
+    .category-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(139,92,246,0.1));
+      border: 1px solid rgba(6,182,212,0.3); border-radius: 100px; padding: 5px 14px;
+      font-size: 12px; color: var(--accent3); letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .wrong-guesses-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .wrong-letters { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; }
+    .wrong-letter {
+      background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.4);
+      color: var(--danger); border-radius: 8px; padding: 4px 10px;
+      font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .word-section { text-align: center; margin-bottom: 28px; }
+    .word-display { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+    .letter-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .letter-char {
+      font-size: clamp(22px, 4vw, 34px); font-weight: 800;
+      font-family: 'JetBrains Mono', monospace; min-width: 32px; text-align: center;
+      color: var(--neon); text-shadow: 0 0 12px rgba(167,139,250,0.7);
+      opacity: 0; transform: translateY(-8px);
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .letter-char.revealed { opacity: 1; transform: translateY(0); animation: revealLetter 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes revealLetter {
+      0% { transform: translateY(-20px) scale(0.5); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .letter-line {
+      width: 100%; height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px; box-shadow: 0 0 8px rgba(139,92,246,0.5);
+    }
+    .status-msg { font-size: 13px; color: var(--muted); text-align: center; min-height: 20px; transition: all 0.3s; }
+    .status-msg.correct { color: var(--success); }
+    .status-msg.wrong { color: var(--danger); }
+    .keyboard { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .keyboard-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .key {
+      width: 42px; height: 46px; border-radius: 10px;
+      border: 1px solid rgba(139,92,246,0.3); background: var(--surface2);
+      color: var(--text); font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative; overflow: hidden;
+    }
+    .key::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(236,72,153,0.1));
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .key:hover:not(:disabled) { transform: translateY(-3px) scale(1.05); border-color: var(--accent); box-shadow: var(--glow); color: var(--neon); }
+    .key:hover:not(:disabled)::before { opacity: 1; }
+    .key:active:not(:disabled) { transform: translateY(0) scale(0.96); }
+    .key.guessed-correct {
+      background: linear-gradient(135deg, rgba(52,211,153,0.25), rgba(52,211,153,0.1));
+      border-color: var(--success); color: var(--success); cursor: not-allowed; opacity: 0.7;
+      box-shadow: 0 0 10px rgba(52,211,153,0.3);
+    }
+    .key.guessed-wrong {
+      background: linear-gradient(135deg, rgba(248,113,113,0.2), rgba(248,113,113,0.05));
+      border-color: rgba(248,113,113,0.3); color: rgba(248,113,113,0.5); cursor: not-allowed; opacity: 0.5;
+    }
+    .key:disabled { pointer-events: none; }
+    .score-panel { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+    .stat-card { flex: 1; min-width: 80px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+    .stat-value {
+      font-size: 28px; font-weight: 800; font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+    .hint-btn {
+      display: flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, rgba(251,191,36,0.15), rgba(251,191,36,0.05));
+      border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 10px 18px;
+      color: var(--warn); font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s; width: 100%; justify-content: center; margin-top: 12px;
+    }
+    .hint-btn:hover:not(:disabled) { background: linear-gradient(135deg, rgba(251,191,36,0.25), rgba(251,191,36,0.1)); box-shadow: 0 0 16px rgba(251,191,36,0.25); transform: translateY(-2px); }
+    .hint-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .new-game-btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 12px; padding: 14px 32px; color: #fff;
+      font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      width: 100%; box-shadow: 0 4px 24px rgba(139,92,246,0.35); letter-spacing: 0.02em; margin-top: 8px;
+    }
+    .new-game-btn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 8px 32px rgba(139,92,246,0.55); }
+    .new-game-btn:active { transform: scale(0.97); }
+    .overlay {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(10,10,15,0.85); backdrop-filter: blur(16px);
+      opacity: 0; pointer-events: none; transition: opacity 0.4s;
+    }
+    .overlay.active { opacity: 1; pointer-events: all; }
+    .result-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: 48px 40px; text-align: center; max-width: 420px; width: 90%;
+      transform: scale(0.85) translateY(20px); transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative; overflow: hidden;
+    }
+    .overlay.active .result-card { transform: scale(1) translateY(0); }
+    .result-card::before {
+      content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+      background: conic-gradient(from 0deg, transparent 0%, rgba(139,92,246,0.08) 20%, transparent 40%);
+      animation: spin 8s linear infinite; pointer-events: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .result-emoji { font-size: 64px; margin-bottom: 16px; display: block; animation: emojiPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both; }
+    @keyframes emojiPop { 0% { transform: scale(0) rotate(-20deg); } 100% { transform: scale(1) rotate(0deg); } }
+    .result-title { font-size: 32px; font-weight: 800; margin-bottom: 8px; }
+    .result-title.win { background: linear-gradient(135deg, var(--success), var(--accent3)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .result-title.lose { background: linear-gradient(135deg, var(--danger), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .result-word { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; color: var(--neon); margin: 12px 0 24px; letter-spacing: 0.1em; }
+    .result-sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+    .result-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 12px; padding: 14px 40px; color: #fff;
+      font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 4px 24px rgba(139,92,246,0.4);
+    }
+    .result-btn:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 8px 32px rgba(139,92,246,0.6); }
+    #confetti-canvas { position: fixed; inset: 0; z-index: 99; pointer-events: none; }
+    .hint-text { font-size: 13px; color: var(--warn); text-align: center; min-height: 20px; font-style: italic; margin-top: 8px; opacity: 0; transition: opacity 0.3s; }
+    .hint-text.show { opacity: 1; }
+    .divider { height: 1px; background: var(--border); margin: 20px 0; }
+    .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="particles" id="particles"></div>
+  <canvas id="confetti-canvas"></canvas>
+  <div class="overlay" id="overlay">
+    <div class="result-card">
+      <span class="result-emoji" id="result-emoji">🎉</span>
+      <div class="result-title" id="result-title">You Won!</div>
+      <div class="result-word" id="result-word"></div>
+      <p class="result-sub" id="result-sub">periodt. that was the word bestie</p>
+      <button class="result-btn" onclick="closeOverlayAndNewGame()">play again fr 🔁</button>
+    </div>
+  </div>
+  <div class="wrapper">
+    <header>
+      <div class="logo-badge">💀 hangman </div>
+      <h1>H A N G M A N</h1>
+      <p class="subtitle">guess it or get cooked 🔥</p>
+    </header>
+    <div class="score-panel">
+      <div class="stat-card"><div class="stat-value" id="stat-wins">0</div><div class="stat-label">🏆 Wins</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-losses">0</div><div class="stat-label">💀 Losses</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-streak">0</div><div class="stat-label">🔥 Streak</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-remaining">6</div><div class="stat-label">❤️ Lives</div></div>
+    </div>
+    <div class="game-grid">
+      <div class="card hangman-card">
+        <div class="hangman-scene">
+          <svg class="hangman-svg" viewBox="0 0 200 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="20" y1="200" x2="170" y2="200" stroke="#4c4c6d" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="200" x2="60" y2="20" stroke="#4c4c6d" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="20" x2="130" y2="20" stroke="#4c4c6d" stroke-width="4" stroke-linecap="round"/>
+            <line x1="130" y1="20" x2="130" y2="45" stroke="#4c4c6d" stroke-width="3" stroke-linecap="round"/>
+            <line x1="60" y1="50" x2="100" y2="20" stroke="#4c4c6d" stroke-width="3" stroke-linecap="round"/>
+            <circle id="p-head" class="svg-part" cx="130" cy="60" r="15" stroke="#a78bfa" stroke-width="3"/>
+            <line id="p-body" class="svg-part" x1="130" y1="75" x2="130" y2="130" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>
+            <line id="p-larm" class="svg-part" x1="130" y1="90" x2="108" y2="112" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"/>
+            <line id="p-rarm" class="svg-part" x1="130" y1="90" x2="152" y2="112" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"/>
+            <line id="p-lleg" class="svg-part" x1="130" y1="130" x2="108" y2="160" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <line id="p-rleg" class="svg-part" x1="130" y1="130" x2="152" y2="160" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="lives-row" id="lives-row"></div>
+        <div class="divider"></div>
+        <div class="wrong-guesses-label">wrong guesses 💀</div>
+        <div class="wrong-letters" id="wrong-letters"><span style="color:var(--muted); font-size:13px;">none yet bestie ✨</span></div>
+        <button class="hint-btn" id="hint-btn" onclick="useHint()">💡 use a hint (-1 life)</button>
+        <div class="hint-text" id="hint-text"></div>
+        <button class="new-game-btn" onclick="newGame()">✨ new game</button>
+      </div>
+      <div class="card">
+        <div style="text-align:center; margin-bottom:20px;">
+          <span class="category-pill" id="category-pill">🎬 pop culture</span>
+        </div>
+        <div class="word-section">
+          <div class="section-label">the word ✨</div>
+          <div class="word-display" id="word-display"></div>
+          <div class="status-msg" id="status-msg">start guessing 👀</div>
+        </div>
+        <div class="divider"></div>
+        <div class="section-label" style="text-align:center;">tap a letter fr</div>
+        <div class="keyboard" id="keyboard"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const WORDS = [
+      { word: "hannibal",     hint: "a famous fictional cannibal doctor",       category: "🎬 cinema" },
+      { word: "interstellar", hint: "nolans space epic, time dilation vibes",   category: "🎬 cinema" },
+      { word: "rockstar",     hint: "post malones biggest banger",             category: "🎵 music" },
+      { word: "tamasha",      hint: "imtiaz ali directed this bollywood gem",   category: "🎬 cinema" },
+      { word: "october",      hint: "the month of spooky szn",                 category: "📅 general" },
+      { word: "orphan",       hint: "horror movie with a twist you wont see",   category: "🎬 cinema" },
+      
+    ];
+    const KEYBOARD_ROWS = [
+      ['Q','W','E','R','T','Y','U','I','O','P'],
+      ['A','S','D','F','G','H','J','K','L'],
+      ['Z','X','C','V','B','N','M']
+    ];
+    const BODY_PARTS = ['p-head','p-body','p-larm','p-rarm','p-lleg','p-rleg'];
+    const MAX_WRONG = 6;
+    let state = { secret:'', hint:'', category:'', guessed: new Set(), wrong:0, gameOver:false, wins:0, losses:0, streak:0, hintUsed:false };
+    const wordDisplay=document.getElementById('word-display');
+    const statusMsg=document.getElementById('status-msg');
+    const wrongLetters=document.getElementById('wrong-letters');
+    const livesRow=document.getElementById('lives-row');
+    const hintBtn=document.getElementById('hint-btn');
+    const hintText=document.getElementById('hint-text');
+    const categoryPill=document.getElementById('category-pill');
+    const overlay=document.getElementById('overlay');
+    const resultEmoji=document.getElementById('result-emoji');
+    const resultTitle=document.getElementById('result-title');
+    const resultWord=document.getElementById('result-word');
+    const resultSub=document.getElementById('result-sub');
+    const statWins=document.getElementById('stat-wins');
+    const statLosses=document.getElementById('stat-losses');
+    const statStreak=document.getElementById('stat-streak');
+    const statRemaining=document.getElementById('stat-remaining');
+    buildKeyboard(); spawnParticles(); newGame();
+    function buildKeyboard(){
+      const kb=document.getElementById('keyboard'); kb.innerHTML='';
+      KEYBOARD_ROWS.forEach(row=>{
+        const rowEl=document.createElement('div'); rowEl.className='keyboard-row';
+        row.forEach(letter=>{
+          const btn=document.createElement('button'); btn.className='key';
+          btn.textContent=letter; btn.id='key-'+letter;
+          btn.setAttribute('aria-label','Guess letter '+letter);
+          btn.onclick=()=>handleGuess(letter.toLowerCase());
+          rowEl.appendChild(btn);
+        });
+        kb.appendChild(rowEl);
+      });
+    }
+    function newGame(){
+      const picked=WORDS[Math.floor(Math.random()*WORDS.length)];
+      state.secret=picked.word.toLowerCase(); state.hint=picked.hint;
+      state.category=picked.category; state.guessed=new Set();
+      state.wrong=0; state.gameOver=false; state.hintUsed=false;
+      document.querySelectorAll('.key').forEach(btn=>{ btn.className='key'; btn.disabled=false; });
+      BODY_PARTS.forEach(id=>document.getElementById(id).classList.remove('show'));
+      hintBtn.disabled=false; hintText.textContent=''; hintText.classList.remove('show');
+      renderWord(); renderWrong(); renderLives(); updateStats();
+      categoryPill.textContent=state.category;
+      statusMsg.textContent='start guessing, bestie 👀'; statusMsg.className='status-msg';
+    }
+    function handleGuess(letter){
+      if(state.gameOver||state.guessed.has(letter)) return;
+      state.guessed.add(letter);
+      const keyBtn=document.getElementById('key-'+letter.toUpperCase());
+      if(state.secret.includes(letter)){
+        keyBtn.classList.add('guessed-correct'); keyBtn.disabled=true;
+        statusMsg.textContent=randomCorrectMsg(); statusMsg.className='status-msg correct';
+        renderWord();
+        if([...state.secret].every(c=>state.guessed.has(c))){
+          state.gameOver=true; state.wins++; state.streak++; updateStats();
+          setTimeout(()=>showResult(true),500);
+        }
+      } else {
+        keyBtn.classList.add('guessed-wrong'); keyBtn.disabled=true;
+        state.wrong++; renderLives(); renderWrong(); showBodyPart(state.wrong-1);
+        statusMsg.textContent=randomWrongMsg(); statusMsg.className='status-msg wrong';
+        updateStats();
+        if(state.wrong>=MAX_WRONG){ state.gameOver=true; state.losses++; state.streak=0; updateStats(); setTimeout(()=>showResult(false),600); }
+      }
+    }
+    function renderWord(){
+      wordDisplay.innerHTML='';
+      [...state.secret].forEach(char=>{
+        const box=document.createElement('div'); box.className='letter-box';
+        const charEl=document.createElement('div');
+        charEl.className='letter-char'+(state.guessed.has(char)?' revealed':'');
+        charEl.textContent=state.guessed.has(char)?char.toUpperCase():'';
+        const line=document.createElement('div'); line.className='letter-line';
+        box.appendChild(charEl); box.appendChild(line); wordDisplay.appendChild(box);
+      });
+    }
+    function renderWrong(){
+      const wrongSet=[...state.guessed].filter(l=>!state.secret.includes(l));
+      if(wrongSet.length===0){ wrongLetters.innerHTML='<span style="color:var(--muted); font-size:13px;">none yet bestie ✨</span>'; }
+      else { wrongLetters.innerHTML=wrongSet.map(l=>`<span class="wrong-letter">${l.toUpperCase()}</span>`).join(''); }
+    }
+    function renderLives(){
+      livesRow.innerHTML='';
+      for(let i=0;i<MAX_WRONG;i++){
+        const dot=document.createElement('div');
+        dot.className='life-dot'+(i<state.wrong?' lost':'');
+        livesRow.appendChild(dot);
+      }
+      statRemaining.textContent=MAX_WRONG-state.wrong;
+    }
+    function showBodyPart(index){ if(index>=0&&index<BODY_PARTS.length) document.getElementById(BODY_PARTS[index]).classList.add('show'); }
+    function updateStats(){ statWins.textContent=state.wins; statLosses.textContent=state.losses; statStreak.textContent=state.streak; }
+    function showResult(won){
+      if(won){
+        resultEmoji.textContent='🎉'; resultTitle.textContent='slay queen!';
+        resultTitle.className='result-title win'; resultSub.textContent='you ate that up no crumbs left bestie 💅✨';
+        launchConfetti();
+      } else {
+        resultEmoji.textContent='💀'; resultTitle.textContent='you got cooked';
+        resultTitle.className='result-title lose'; resultSub.textContent='it happens to the best of us fr fr 😭 try again bestie';
+      }
+      resultWord.textContent=state.secret.toUpperCase(); overlay.classList.add('active');
+    }
+    function closeOverlayAndNewGame(){ overlay.classList.remove('active'); setTimeout(newGame,300); }
+    function useHint(){
+      if(state.hintUsed||state.gameOver) return;
+      state.hintUsed=true; hintBtn.disabled=true;
+      state.wrong++; renderLives(); renderWrong(); showBodyPart(state.wrong-1); updateStats();
+      hintText.textContent='💡 '+state.hint; hintText.classList.add('show');
+      if(state.wrong>=MAX_WRONG){ state.gameOver=true; state.losses++; state.streak=0; updateStats(); setTimeout(()=>showResult(false),600); }
+    }
+    function randomCorrectMsg(){ const m=['periodt! correct bestie 🎯','yasss you ate that 🔥','slay! thats the one ✨','no cap, youre built different 💪','we love to see it bestie 💅','that letter hits different 🎉']; return m[Math.floor(Math.random()*m.length)]; }
+    function randomWrongMsg(){ const m=['oof, not the move bestie 😬','yikes, thats a miss 💀','ngl that hurt to watch 😅','touch grass and try again 🌱','the audacity lmao 😭','wrong, but we keep going fr 🤷']; return m[Math.floor(Math.random()*m.length)]; }
+    document.addEventListener('keydown',e=>{
+      if(e.key.length===1&&/[a-zA-Z]/.test(e.key)){
+        const letter=e.key.toLowerCase();
+        if(!state.guessed.has(letter)&&!state.gameOver) handleGuess(letter);
+      }
+    });
+    function spawnParticles(){
+      const container=document.getElementById('particles');
+      const colors=['#8b5cf6','#ec4899','#06b6d4','#a78bfa','#fbbf24'];
+      for(let i=0;i<18;i++){
+        const p=document.createElement('div'); p.className='particle';
+        const size=Math.random()*5+2;
+        p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${Math.random()*15+10}s;animation-delay:${Math.random()*10}s;box-shadow:0 0 ${size*2}px currentColor;`;
+        container.appendChild(p);
+      }
+    }
+    function launchConfetti(){
+      const canvas=document.getElementById('confetti-canvas');
+      const ctx=canvas.getContext('2d');
+      canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+      const pieces=[]; const COLORS=['#8b5cf6','#ec4899','#06b6d4','#fbbf24','#34d399','#f87171'];
+      for(let i=0;i<120;i++){
+        pieces.push({ x:Math.random()*canvas.width, y:Math.random()*canvas.height-canvas.height, w:Math.random()*10+5, h:Math.random()*6+3, color:COLORS[Math.floor(Math.random()*COLORS.length)], rot:Math.random()*360, speed:Math.random()*3+1.5, rotSpeed:Math.random()*4-2, wobble:Math.random()*2, wobbleSpeed:Math.random()*0.05, wobbleAngle:0 });
+      }
+      let frame=0;
+      function draw(){
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        pieces.forEach(p=>{ p.y+=p.speed; p.rot+=p.rotSpeed; p.wobbleAngle+=p.wobbleSpeed; p.x+=Math.sin(p.wobbleAngle)*p.wobble; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot*Math.PI/180); ctx.fillStyle=p.color; ctx.globalAlpha=0.85; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore(); });
+        frame++; if(frame<200) requestAnimationFrame(draw); else ctx.clearRect(0,0,canvas.width,canvas.height);
+      }
+      draw();
+    }
+  </script>
+</body>
+</html>
